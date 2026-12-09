@@ -1,0 +1,14 @@
+563255d97 fb/epdc: C12 remove diag matrix call from probe (hangs boot pre-fb)
+070a2fece fb/epdc: C11 fix IRQ storm (clear TCE_IDLE/BUS_ERROR/FRAME_END at entry)
+5c2e66bad clk: imx50: route EPDC clocks via CLKSEQ_BYPASS mux to pll1_sw (vendor parity)
+ff66fc5d8 fb/epdc: C9 diag matrix (tiny/medium/full, test/real submits) in probe
+23dae1d7c fb/epdc: C8 extended mode0 poll (30s) + DBGLUT0 trace, 30s update wait
+54c749bf3 fb/epdc: C7 deeper debug (TCE timing regs, DEBUG_LUTn, buffer contents, BUS_ERROR log+clear)
+31292c05b fb/epdc: C6 debug register dumps (EPDC + CCM) around init/mode0/irq/update
+232851851 epd: fix DISPLAY/VCOM regulator EPERM; no-PxP 8bpp grayscale update path
+490564228 fb/epdc: load waveform synchronously in probe; fail cleanly when missing
+5f85145c3 epd: TPS65185 regulator backend + vendor E60XC5 timings + PLL1 pin fix (Test C1e pass)
+28243b66e fb/epdc: fix DT probe on live hardware (Test B pass)
+bf1047f06 fb/epdc: add DT-gated bounded probe mode (fsl,probe-only)
+eb1ffccba fb: select CFB helpers for FB_MXC_EPDC_TOLINO
+8d19a8855 Tolino Shine: stage i.MX50 EPDC for 6.12 (milestone 8c)

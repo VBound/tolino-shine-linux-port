@@ -1,0 +1,11 @@
+[Unit]
+Description=Carlinkit dongle metadata client (navigation, music, calls for tolino-ui)
+After=tolino-ui.service
+
+[Service]
+ExecStart=/usr/local/bin/tolino-carlink
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

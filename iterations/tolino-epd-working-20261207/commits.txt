@@ -1,0 +1,47 @@
+78943644e mfd: ntxec: request the EC restart before device shutdown
+59f506dd4 i2c: imx: bound the bus-busy wait in atomic mode
+d5c0566ac mfd: ntxec: restart through the EC before the SoC watchdog
+d9d2a310a mfd: ntxec: repeat the power-off request until power is cut
+9b279aac0 docs: tolino-shine: VCOM_CTRL and waveform 3
+bfc08bfe3 fbdev: mxc_epdc: draw the boot splash with waveform 3
+51fdd70c0 mfd: tps65185-tolino: drive VCOM_CTRL while VCOM is enabled
+82f3550ea power: ntxec-battery: read VBUS from the shared detect GPIO
+3371a1081 ARM: dts: tolino-shine: USB OTG with role switch, usbmisc, no over-current
+7c539a9c4 usb: chipidea: imx: no charger notification without charger detection
+8a995094a docs: Tolino notes - zForce packed state/portrait size, hidden console
+0899514ba ARM: dts: tolino-shine: give zForce the portrait size, no axis swap
+88d7dafee Input: zforce_ts: support firmware with packed touch state/id
+1869245d7 power: ntxec-battery: keep the status poll off the suspended I2C bus
+f3e24e576 docs: Tolino EPD notes - update attribute, touch, noblink
+dd5caa071 power: ntxec-battery: poll the charge status for changes
+0efee1446 power: ntxec-battery: charging status and USB online for the Tolino Shine
+14d3efd1c docs: Tolino EPD waveform mode table verified on the panel
+3385a166d fb/epdc: fix 'update' attribute parsing, add raw waveform index; VCOM notes
+f5845463f Tolino: portrait touch mapping, no boot flush stall, quieter EPDC, fbcon=noblink
+fba94dc9c docs: replace EPD fix plan with current status; check script rotation note
+fb2cfcb46 fb/epdc: working ED060XG1 panel: 8bpp buffers, pinmux, rotation, temperature, splash, fbcon
+db379dc96 clk: imx50: EPDC dividers are literal (parent / field)
+b34a93412 fb/epdc: C18 debug - log actual epdc pix/axi clock rates at init
+3d6b7e131 fb/epdc: C17 debug - dump packed UPD buffer at submit, WB at LUT complete
+3eb294363 docs: epd-checks.sh - wait for waveform completion (DU 4s, GC 15s), fast DU white test first
+84b6c132c fb/epdc: C16 enable deferred I/O unconditionally + AUTOMATIC update mode
+75fe2f350 fb/epdc: C15 set fb_read/fb_write = fb_sys_read/fb_sys_write
+46e2c377f fb/epdc: C14 create 'update' sysfs attr after register_framebuffer
+144334a80 docs: epd-checks.sh - robust modes parsing (U: prefix), deferred-IO fallback when update attr missing
+8cde6e28c docs: add on-device EPDC verification script (TOLINO-EPD-CHECKS.sh)
+3b1769be1 docs: plan status update after C13 (P4N pack, panel-name, probe-only removal)
+0e6b0bdfe fb/epdc: C13 pack 8bpp into P4N working buffer; panel-name DT prop (ED060XG1); drop probe-only
+563255d97 fb/epdc: C12 remove diag matrix call from probe (hangs boot pre-fb)
+070a2fece fb/epdc: C11 fix IRQ storm (clear TCE_IDLE/BUS_ERROR/FRAME_END at entry)
+5c2e66bad clk: imx50: route EPDC clocks via CLKSEQ_BYPASS mux to pll1_sw (vendor parity)
+ff66fc5d8 fb/epdc: C9 diag matrix (tiny/medium/full, test/real submits) in probe
+23dae1d7c fb/epdc: C8 extended mode0 poll (30s) + DBGLUT0 trace, 30s update wait
+54c749bf3 fb/epdc: C7 deeper debug (TCE timing regs, DEBUG_LUTn, buffer contents, BUS_ERROR log+clear)
+31292c05b fb/epdc: C6 debug register dumps (EPDC + CCM) around init/mode0/irq/update
+232851851 epd: fix DISPLAY/VCOM regulator EPERM; no-PxP 8bpp grayscale update path
+490564228 fb/epdc: load waveform synchronously in probe; fail cleanly when missing
+5f85145c3 epd: TPS65185 regulator backend + vendor E60XC5 timings + PLL1 pin fix (Test C1e pass)
+28243b66e fb/epdc: fix DT probe on live hardware (Test B pass)
+bf1047f06 fb/epdc: add DT-gated bounded probe mode (fsl,probe-only)
+eb1ffccba fb: select CFB helpers for FB_MXC_EPDC_TOLINO
+8d19a8855 Tolino Shine: stage i.MX50 EPDC for 6.12 (milestone 8c)

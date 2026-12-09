@@ -1,0 +1,97 @@
+GPIOs 0-31, gpio-0:
+ gpio-0   (eim-da0             ) in  hi
+ gpio-1   (eim-da1             ) in  lo
+ gpio-2   (eim-da2             ) in  lo
+ gpio-3   (eim-da3             ) in  lo
+ gpio-4   (eim-da4             ) in  lo
+ gpio-5   (eim-da5             ) in  lo
+ gpio-6   (eim-da6             ) in  hi
+ gpio-7   (eim-da7             ) in  lo
+ gpio-8   (eim-da8             ) in  hi
+ gpio-9   (eim-da9             ) in  lo
+ gpio-10  (eim-da10            ) in  lo
+ gpio-11  (eim-da11            ) in  lo
+ gpio-12  (eim-da12            ) in  lo
+ gpio-13  (eim-da13            ) in  lo
+ gpio-14  (eim-da14            ) in  lo
+ gpio-15  (eim-da15            ) in  lo
+ gpio-16  (eim-cs2             ) in  lo
+ gpio-17  (eim-cs1             ) in  lo
+ gpio-18  (eim-cs0             ) in  lo
+ gpio-19  (eim-eb0             ) in  lo
+ gpio-20  (eim-eb1             ) in  lo
+ gpio-21  (eim-wait            ) in  lo
+ gpio-22  (eim-bclk            ) in  lo
+ gpio-23  (eim-rdy             ) in  lo
+ gpio-24  (led_on              ) out hi
+ gpio-25  (charge_led          ) out hi
+ gpio-27  (epd_power_on        ) out hi
+
+GPIOs 32-63, gpio-1:
+
+GPIOs 64-95, gpio-2:
+ gpio-64  (epdc_d0             ) out lo
+ gpio-65  (epdc_d1             ) out lo
+ gpio-66  (epdc_d2             ) out lo
+ gpio-67  (epdc_d3             ) out lo
+ gpio-68  (epdc_d4             ) out lo
+ gpio-69  (epdc_d5             ) out lo
+ gpio-70  (epdc_d6             ) out lo
+ gpio-71  (epdc_d7             ) out lo
+ gpio-72  (epdc_d8             ) out lo
+ gpio-73  (epdc_d9             ) out lo
+ gpio-74  (epdc_d10            ) out lo
+ gpio-75  (epdc_d11            ) out lo
+ gpio-76  (epdc_d12            ) out lo
+ gpio-77  (epdc_d13            ) out lo
+ gpio-78  (epdc_d14            ) out lo
+ gpio-79  (epdc_d15            ) out lo
+ gpio-80  (epdc_gdclk          ) out lo
+ gpio-81  (epdc_gdsp           ) out lo
+ gpio-82  (epdc_gdoe           ) out lo
+ gpio-83  (epdc_gdrl           ) out lo
+ gpio-84  (epdc_sdclk          ) out lo
+ gpio-87  (epdc_sdoe           ) out lo
+ gpio-88  (epdc_sdle           ) out lo
+ gpio-90  (epdc_sdshr          ) out lo
+ gpio-92  (tps65185_PWRGOOD    ) in  lo irq-220 edge-both
+ gpio-93  (tps65185_WAKEUP     ) out hi
+ gpio-94  (tps65185_PWRUP      ) out lo
+
+GPIOs 96-127, gpio-3:
+ gpio-96  (GPIO_KEY_COL_0      ) out lo
+ gpio-97  (gpio_keys           ) in  hi irq-225 edge-both
+ gpio-98  (GPIO_KEY_COL_1      ) out lo
+ gpio-104 (wifi_int            ) in  hi
+ gpio-106 (pwr_sw              ) in  hi irq-234 edge-falling wakeup
+ gpio-107 (msp_int             ) in  hi irq-235 edge-falling wakeup
+ gpio-108 (wifi_3v3            ) out lo
+ gpio-110 (fl_en               ) out lo
+ gpio-111 (tps65185_INT        ) in  hi irq-239 edge-falling
+ gpio-114 (charge_det          ) in  hi
+ gpio-115 (acin_pg             ) in  hi irq-243 edge-falling wakeup
+ gpio-117 (epdc_vcom           ) out lo
+ gpio-118 (fl_r_en             ) out hi
+ gpio-119 (gpio_keys           ) in  hi irq-247 edge-both
+ gpio-120 (epdc_bdr1           ) out lo
+ gpio-121 (epdc_sdce0          ) in  hi
+ gpio-122 (epdc_sdce1          ) in  hi
+ gpio-123 (epdc_sdce2          ) in  hi
+
+GPIOs 128-159, gpio-4:
+ gpio-142 (wifi_rst            ) out hi
+ gpio-143 (touch_int           ) in  hi irq-271 edge-falling wakeup
+ gpio-144 (hwid_4              ) in  hi
+ gpio-145 (sdhc2-cd            ) in  hi irq-273 edge-falling
+ gpio-146 (                    ) in  lo
+ gpio-147 (                    ) in  hi
+ gpio-148 (                    ) in  lo
+ gpio-149 (                    ) in  lo
+ gpio-150 (                    ) in  lo
+ gpio-151 (                    ) in  lo
+ gpio-154 (ir_touch_rst        ) in  hi
+
+GPIOs 160-191, gpio-5:
+ gpio-174 (hwid_1              ) in  hi
+ gpio-175 (hwid_2              ) in  lo
+ gpio-177 (hwid_3              ) in  hi

@@ -1,0 +1,8 @@
+d425c9c23a1822c198d7f9dca90d12842c64db805e530118867f61d08f109dd7  $HOME/tolino-kernel/current/images/uImage-wifi-module
+d425c9c23a1822c198d7f9dca90d12842c64db805e530118867f61d08f109dd7  $HOME/tolino-kernel/current/images/uImage-frontlight-working
+11fc763c5e3c61f32cfdd7fe3fdb963e709ebcde57d4ebcc055c8caafc21d17b  $HOME/tolino-kernel/current/build/kernel-6.12.config
+cf8365240abea39af3233e78ffb3a7d3b61a46bab0abcc73ac34e37adcc68ca4  $HOME/tolino-kernel/current/source/imx50-tolino-shine.dts
+77e45d37f78a5387e82f53981f3057722909a3f8ed66f6fa0db7bccfc0ff49e4  $HOME/tolino-kernel/current/source/drivers/ntxec.c
+3b11369bb09556ff34eceaca7c29938b74871d4ab2a7f00dcc73f0736f1245f5  $HOME/tolino-kernel/current/source/drivers/pwm-ntxec.c
+e33ca581177c5dc7b2f66e93e85a4c6c12916922685b661b5d7e0357ebd684b7  $HOME/tolino-kernel/current/source/drivers/ntxec-battery.c
+03682af9ad9a85f4f1c45fc202fe78678eda56d5eef0fa45a141b17a108b11d8  $HOME/tolino-kernel/current/source/drivers/rtc-ntxec.c

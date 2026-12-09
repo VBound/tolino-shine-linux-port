@@ -1,0 +1,6 @@
+iteration: tolino-epd-m8c-dt-probe-20261204-172441
+base:    e2e4b92c2 (Linux 6.12.119)
+head:    563255d97441f75e78cf68aa16f3b89cd2e5f8ff
+date:    2026-12-05T09:10:17Z
+source:  $HOME/tolino-kernel/linux-6.12
+note:    additive iteration; no existing files modified or deleted

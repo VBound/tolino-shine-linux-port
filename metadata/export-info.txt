@@ -1,0 +1,7 @@
+exported_at_utc=2026-12-09T21:08:11Z
+kernel_release=6.12.119-dirty+
+kernel_base=e2e4b92c2 (v6.12.119)
+kernel_head=78943644e6bdbd542e009b354fdb3a7a9244daf9
+kernel_branch=tolino-epd-m8c-dt-probe-20261204-172441
+current_iteration=iterations/tolino-epd-working-20261207
+device_image=C51 (display, touch, charging, s2idle, USB OTG host, tolino-ui home screen + pages, tolino-carlink with microphone and call control)

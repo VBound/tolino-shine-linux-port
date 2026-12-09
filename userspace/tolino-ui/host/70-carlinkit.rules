@@ -1,0 +1,8 @@
+# 70-: TAG+="uaccess" only works before 73-seat-late.rules
+# Carlinkit CarPlay / Android Auto dongles: let logged-in users open them via
+# usbfs (for tolino-carlink running on a PC). Install:
+#   sudo cp 70-carlinkit.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+# then re-plug the dongle.
+SUBSYSTEM=="usb", ATTR{idVendor}=="1314", ATTR{idProduct}=="1520", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1314", ATTR{idProduct}=="1521", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="08e4", ATTR{idProduct}=="01c0", TAG+="uaccess"

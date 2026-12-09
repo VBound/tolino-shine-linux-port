@@ -1,0 +1,15 @@
+[Unit]
+Description=Tolino e-ink system UI (power menu, frontlight slider)
+After=systemd-udevd.service
+DefaultDependencies=no
+After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+ExecStart=/usr/local/bin/tolino-ui
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

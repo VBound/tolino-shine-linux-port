@@ -1,0 +1,49 @@
+# Kernel build output
+build/
+build-*/
+out/
+*.o
+*.a
+*.ko
+*.dtb
+*.dtbo
+vmlinux
+vmlinux.*
+System.map
+Module.symvers
+modules.order
+modules.builtin*
+*.cmd
+*.mod
+*.mod.c
+
+# Boot and filesystem images
+uImage*
+zImage*
+Image*
+*.img
+*.iso
+*.ext4
+*.squashfs
+
+# Logs and temporary files
+logs/
+*.log
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Firmware and waveform blobs: do not publish without rights review
+*.fw
+*.bin
+*.wbf
+*.waveform
+
+# Credentials and private security material
+.env
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+known_hosts

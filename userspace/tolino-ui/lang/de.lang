@@ -1,0 +1,132 @@
+# tolino-ui: Deutsch
+# Format: English text = Übersetzung   (Platzhalter wie %d, %s, %H, %% beibehalten)
+
+# --- Ein/Aus-Menü ---
+Power = Ein/Aus
+Suspend = Ruhezustand
+Reboot = Neu starten
+Power off = Ausschalten
+Cancel = Abbrechen
+
+# --- Beleuchtung ---
+Frontlight = Beleuchtung
+Level %d / %d = Stufe %d / %d
+Close = Schließen
+
+# --- Zustandsbildschirme ---
+Sleeping = Ruhezustand
+Press the power button to wake = Zum Aufwecken Ein/Aus-Taste drücken
+since %H:%M = seit %H:%M Uhr
+Powered off = Ausgeschaltet
+Press the power button to start = Zum Starten Ein/Aus-Taste drücken
+Restarting = Neustart
+Please wait = Bitte warten
+Power button = Ein/Aus-Taste
+press to wake up = zum Aufwecken drücken
+press to switch on = zum Einschalten drücken
+Battery %d %% - charging = Akku %d %% – wird geladen
+Battery %d %% - full = Akku %d %% – voll
+Battery %d %% = Akku %d %%
+
+# --- Fahrbildschirm ---
+Phone = Telefon
+No route = Keine Route
+Start navigation on the phone = Navigation auf dem Telefon starten
+%d.%d km = %d,%d km
+arr. %s = Ankunft %s
+FERRY = FÄHRE
+Incoming call = Eingehender Anruf
+Calling = Ausgehender Anruf
+On a call = Im Gespräch
+No music playing = Keine Musikwiedergabe
+
+# --- Fahranweisungen (tolino-carlink) ---
+Continue = Weiterfahren
+Turn left = Links abbiegen
+Turn right = Rechts abbiegen
+Straight ahead = Geradeaus
+U-turn = Wenden
+Follow the road = Dem Straßenverlauf folgen
+Enter roundabout = In den Kreisverkehr einfahren
+Exit roundabout = Kreisverkehr verlassen
+Take the exit = Ausfahrt nehmen
+Take the ramp = Auffahrt nehmen
+Arriving = Ziel in Kürze erreicht
+Start route = Route starten
+Arrive at destination = Ziel erreicht
+Keep left = Links halten
+Keep right = Rechts halten
+Keep at the fork = An der Gabelung halten
+Board the ferry = Auf die Fähre fahren
+Leave the ferry = Fähre verlassen
+Change ferry = Fähre wechseln
+Start with a U-turn = Zuerst wenden
+U-turn at roundabout = Im Kreisverkehr wenden
+Turn left at the end = Am Ende links abbiegen
+Turn right at the end = Am Ende rechts abbiegen
+Exit left = Ausfahrt links
+Exit right = Ausfahrt rechts
+Destination on the left = Ziel auf der linken Seite
+Destination on the right = Ziel auf der rechten Seite
+U-turn when possible = Wenn möglich wenden
+End of directions = Ende der Route
+Roundabout = Kreisverkehr
+Roundabout: exit %d = Kreisverkehr: %d. Ausfahrt
+Sharp left = Scharf links
+Sharp right = Scharf rechts
+Slight left = Leicht links
+Slight right = Leicht rechts
+Change highway = Autobahn wechseln
+Change highway left = Links auf andere Autobahn
+Change highway right = Rechts auf andere Autobahn
+Ferry = Fähre
+
+# --- Home-Menü ---
+Menu = Menü
+Connected: %s = Verbunden: %s
+Not connected = Nicht verbunden
+Dongle not found = Dongle nicht gefunden
+Telephony = Telefonie
+No active call = Kein aktiver Anruf
+Music control = Musiksteuerung
+Carlinkit dongle = Carlinkit-Dongle
+Connected = Verbunden
+Not found = Nicht gefunden
+Navigation = Navigation
+Route active = Route aktiv
+Back = Zurück
+Voice assistant = Sprachassistent
+Call by voice command = Anrufen per Sprachbefehl
+Playing = Wiedergabe
+Paused = Pausiert
+Settings = Einstellungen
+Enter destination = Ziel eingeben
+Connect to the phone = Mit dem Telefon verbinden
+Plug the Carlinkit dongle into the Tolino. = Bitte den Carlinkit-Dongle am Tolino anschließen.
+Destination = Ziel
+Say the destination = Ziel ansagen
+The voice assistant of the phone is listening. Say for example: "Navigate to Bremsstrasse 5". = Der Sprachassistent des Telefons hört zu. Sagen Sie zum Beispiel: „Navigiere zur Bremsstraße 5“.
+Speak again = Erneut sprechen
+Starts the voice assistant = Startet den Sprachassistenten
+The route appears here as soon as the phone starts it. = Die Route erscheint hier, sobald das Telefon sie startet.
+connected = verbunden
+Bluetooth name: %s - firmware %s = Bluetooth-Name: %s - Firmware %s
+Connect phone = Telefon verbinden
+Saved devices = Gespeicherte Geräte
+the Carlinkit dongle = den Carlinkit-Dongle
+Open the Bluetooth settings on the phone. = Am Telefon die Bluetooth-Einstellungen öffnen.
+Select "%s" - the first time: pair it. = „%s“ auswählen - beim ersten Mal koppeln.
+Allow Android Auto or CarPlay on the phone. Wi-Fi must be on. = Android Auto bzw. CarPlay am Telefon erlauben. WLAN muss eingeschaltet sein.
+Waiting for the phone ... = Warte auf das Telefon ...
+No phone saved on the dongle. = Kein Telefon auf dem Dongle gespeichert.
+Tap a device to forget it. = Zum Vergessen ein Gerät antippen.
+Forget device = Gerät vergessen
+Forget "%s"? = „%s“ vergessen?
+The dongle removes the pairing. To use the phone again, pair it again in the phone's Bluetooth settings. = Der Dongle löscht die Kopplung. Um das Telefon wieder zu nutzen, es in seinen Bluetooth-Einstellungen erneut koppeln.
+Forget = Vergessen
+The route appears here as soon as the phone is connected. = Die Route erscheint hier, sobald das Telefon verbunden ist.
+Music = Musik
+Assistant = Sprach-|assistent
+Answer = Annehmen
+Reject = Ablehnen
+Hang up = Auflegen

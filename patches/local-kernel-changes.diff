@@ -1,0 +1,72 @@
+diff --git a/drivers/mfd/ntxec.c b/drivers/mfd/ntxec.c
+index 08c68de0f..4d3ea000f 100644
+--- a/drivers/mfd/ntxec.c
++++ b/drivers/mfd/ntxec.c
+@@ -27,6 +27,7 @@
+ #define NTXEC_REG_POWEROFF	0x50
+ #define NTXEC_REG_POWERKEEP	0x70
+ #define NTXEC_REG_RESET		0x90
++#define NTXEC_REG_FRONTLIGHT_ENABLE	0xa3
+ 
+ #define NTXEC_POWEROFF_VALUE	0x0100
+ #define NTXEC_POWERKEEP_VALUE	0x0800
+@@ -145,13 +146,19 @@ static const struct mfd_cell ntxec_subdev_pwm[] = {
+ 	{ .name = "ntxec-pwm" },
+ };
+ 
++static const struct mfd_cell ntxec_subdev_shine[] = {
++	{ .name = "ntxec-rtc" },
++	{ .name = "ntxec-battery" },
++	{ .name = "ntxec-pwm" },
++};
++
+ static int ntxec_probe(struct i2c_client *client)
+ {
+ 	struct ntxec *ec;
+ 	unsigned int version;
+ 	int res;
+-	const struct mfd_cell *subdevs;
+-	size_t n_subdevs;
++	const struct mfd_cell *subdevs = NULL;
++	size_t n_subdevs = 0;
+ 
+ 	ec = devm_kmalloc(&client->dev, sizeof(*ec), GFP_KERNEL);
+ 	if (!ec)
+@@ -189,6 +196,27 @@ static int ntxec_probe(struct i2c_client *client)
+ 		if (IS_ERR(ec->regmap))
+ 			return PTR_ERR(ec->regmap);
+ 		break;
++	case NTXEC_VERSION_TOLINO_SHINE:
++		/*
++		 * Firmware c851: core power handling and battery support are
++		 * verified. Enable RTC for compatibility testing.
++		 * PWM compatibility remains unverified.
++		 */
++		subdevs = ntxec_subdev_shine;
++		n_subdevs = ARRAY_SIZE(ntxec_subdev_shine);
++
++		/*
++		 * The bootloader may leave the frontlight enabled. Force the
++		 * c851 PWM output off before child devices and consumers probe.
++		 */
++		res = regmap_write(ec->regmap,
++				   NTXEC_REG_FRONTLIGHT_ENABLE,
++				   ntxec_reg8(0));
++		if (res < 0)
++			return dev_err_probe(ec->dev, res,
++					     "failed to disable frontlight\n");
++		break;
++
+ 	default:
+ 		dev_err(ec->dev,
+ 			"Netronix embedded controller version %04x is not supported.\n",
+@@ -232,6 +260,9 @@ static int ntxec_probe(struct i2c_client *client)
+ 
+ 	i2c_set_clientdata(client, ec);
+ 
++	if (!n_subdevs)
++		return 0;
++
+ 	res = devm_mfd_add_devices(ec->dev, PLATFORM_DEVID_NONE,
+ 				   subdevs, n_subdevs, NULL, 0, NULL);
+ 	if (res)

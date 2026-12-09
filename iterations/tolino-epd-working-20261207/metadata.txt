@@ -1,0 +1,11 @@
+iteration: tolino-epd-working-20261207
+base:    e2e4b92c2 (Linux 6.12.119)
+head:    78943644e6bdbd542e009b354fdb3a7a9244daf9
+date:    2026-12-09T18:48:11Z
+branch:  tolino-epd-m8c-dt-probe-20261204-172441
+state:   device images C24-C51: E Ink display working (full refresh, portrait, VCOM,
+         temperature, boot splash, console hidden for the UI), touch
+         (packed-state firmware, portrait calibration), charging status,
+         s2idle suspend, reliable power off and reboot via the EC, USB OTG host via role switch (Carlinkit dongle);
+         boot splash image itself not included
+note:    supersedes iterations/tolino-epd-m8c-dt-probe-20261204-172441
