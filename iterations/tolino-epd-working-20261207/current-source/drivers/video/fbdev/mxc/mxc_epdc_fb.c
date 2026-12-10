@@ -4193,7 +4193,7 @@ static int mxc_epdc_fb_parse_dt(struct platform_device *pdev)
 }
 
 /*
- * Boot splash: full-screen GC16 white, then the PGM logo from the built-in
+ * Boot splash: the PGM logo from the built-in
  * firmware "imx/tolino-splash.pgm" (P5, 8-bit gray, drawn centered in the
  * *rotated* fb coordinates, i.e. as the user sees the screen). fbcon/getty
  * replace it once userspace draws on the console.
@@ -4269,14 +4269,12 @@ static void mxc_epdc_fb_boot_splash(struct mxc_epdc_fb_data *fb_data)
 	if (info->var.bits_per_pixel != 8)
 		return;
 
-	/* 1) clean white screen */
+	/*
+	 * The INIT refresh in probe has already cleared the panel to white:
+	 * draw the logo onto a white buffer with one refresh, no extra
+	 * white flash in between.
+	 */
 	memset(info->screen_base, 0xff, info->fix.smem_len);
-	ret = epdc_boot_full_update(fb_data, fb_data->wv_modes.mode_gc16,
-				    INIT_UPDATE_MARKER);
-	if (ret)
-		dev_warn(fb_data->dev, "splash: white refresh failed (%d)\n", ret);
-
-	/* 2) logo */
 	ret = request_firmware(&fw, EPDC_SPLASH_FW, fb_data->dev);
 	if (ret) {
 		dev_info(fb_data->dev, "splash: no %s (%d)\n", EPDC_SPLASH_FW, ret);

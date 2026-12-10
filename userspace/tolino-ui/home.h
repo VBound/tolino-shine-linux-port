@@ -26,7 +26,9 @@ int  home_menu_changed(void);
 /* after a close: 1 if it closed to show the route (drive screen) */
 int  home_menu_wants_drive(void);
 
-enum { HOME_GO_NAV = 1, HOME_GO_MUSIC, HOME_GO_PHONE, HOME_GO_ASSIST, HOME_GO_SETTINGS };
+enum { HOME_GO_NAV = 1, HOME_GO_MUSIC, HOME_GO_PHONE, HOME_GO_ASSIST, HOME_GO_SETTINGS,
+       HOME_GO_PAIR };
+int  home_menu_shows_music(void);	/* music page open (progress ticks) */
 void home_screen_draw(void);		/* into the framebuffer, no update */
 int  home_screen_hit(int x, int y);	/* HOME_GO_* or 0 */
 /* open the menu at a page; returns 1 when nothing stays open */

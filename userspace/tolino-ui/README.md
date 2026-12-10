@@ -17,8 +17,9 @@ and call display.
     refreshes "25", a new minute only the changed clock digit. Used for
     the clock, battery, distance, manoeuvre/road text, music, call banner
     and the frontlight slider after a drag
-  - screen changes (home, state screens, drive screen, wake-up): INIT then
-    a full redraw; closing a menu flashes the whole screen once
+  - screen changes: INIT then a full redraw; if the logo stays in place
+    (boot splash -> home, home <-> state screens) one partial update that
+    drives only the changed pixels, so the logo does not flash; closing a menu flashes the whole screen once
   - a full flash after 20 fast (DU) updates on the drive screen
 - album art and icons: levels stretched and mid-tones spread for outdoor
   contrast
@@ -106,6 +107,9 @@ Drive screen:
 Only changed characters are refreshed: a distance countdown redraws just
 the digits that changed.
 
+After power off / restart from the menu the UI draws nothing more, so the
+final screen stays on the panel without power.
+
 `tolino-ui --screen sleep|off|restart` draws a state screen and exits
 (testing).
 
@@ -137,11 +141,14 @@ phone side (wireless CarPlay and Android Auto, MFi, Bluetooth, Wi-Fi).
   uses `parec`. The Tolino has no microphone of its own: something like
   `-m 'arecord -q -D <device> -t raw -f S16_LE -c 1 -r %d'` with a USB
   microphone (needs a hub next to the dongle)
-- Android Auto sends no play state: it follows from `MediaSongPlayTime`
-  (repeated value = paused) and the play/pause button
+- Android Auto sends no play state: it follows from how far
+  `MediaSongPlayTime` moved between two reports, the play/pause button and
+  calls; the UI extrapolates the position for the progress bar
+- `--audio phone` (default): sound and microphone stay with the phone and
+  its Bluetooth headset; `--audio host` uses the `-m` microphone
 - paired phones from `BoxSettings` `DevList` and the paired list (0x12)
   to `/run/tolino-carlink/devices`; commands from tolino-ui over
-  `/run/tolino-carlink/cmd.sock`: `connect`, `forget <MAC>` (0x22),
+  `/run/tolino-carlink/cmd.sock`: `connect`, `disconnect`, `forget <MAC>` (0x22),
   `playpause`, `next`, `prev`, `assistant`, `answer` (300), `hangup`
   (301, also rejects)
 - `MediaData` (0x2a) subtypes: 1 media JSON, 2/3 cover JPEG/PNG, 100 call

@@ -266,15 +266,10 @@ static int ntxec_probe(struct i2c_client *client)
 		n_subdevs = ARRAY_SIZE(ntxec_subdev_shine);
 
 		/*
-		 * The bootloader may leave the frontlight enabled. Force the
-		 * c851 PWM output off before child devices and consumers probe.
+		 * The bootloader switches the frontlight on; leave it on; the
+		 * backlight driver takes it over at full brightness, so the
+		 * light stays on through the whole boot.
 		 */
-		res = regmap_write(ec->regmap,
-				   NTXEC_REG_FRONTLIGHT_ENABLE,
-				   ntxec_reg8(0));
-		if (res < 0)
-			return dev_err_probe(ec->dev, res,
-					     "failed to disable frontlight\n");
 		break;
 
 	default:

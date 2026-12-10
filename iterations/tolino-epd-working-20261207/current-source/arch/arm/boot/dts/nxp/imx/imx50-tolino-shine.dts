@@ -768,7 +768,7 @@
 		pinctrl-0 = <0x31>;
 		gpio = <0x03 0x16 0x00>;
 		enable-active-high;
-		regulator-boot-off;
+		regulator-boot-on;	/* bootloader has the frontlight on */
 		phandle = <0x32>;
 	};
 
@@ -780,7 +780,7 @@
 		enable-gpios = <0x03 0x0e 0x01>;
 		power-supply = <0x32>;
 		brightness-levels = <0 0 1 2 4 8 16 24 32 48 64 96 128 192 224 255>;
-		default-brightness-level = <0>;
+		default-brightness-level = <15>;	/* full through the boot */
 		status = "okay";
 	};
 

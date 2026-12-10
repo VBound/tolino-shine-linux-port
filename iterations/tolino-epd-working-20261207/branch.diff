@@ -320,7 +320,7 @@ index 92e291603..2245e5c69 100644
  	imx51-apf51dev.dtb \
 diff --git a/arch/arm/boot/dts/nxp/imx/imx50-tolino-shine.dts b/arch/arm/boot/dts/nxp/imx/imx50-tolino-shine.dts
 new file mode 100644
-index 000000000..588bf52ed
+index 000000000..ce085474a
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/imx/imx50-tolino-shine.dts
 @@ -0,0 +1,831 @@
@@ -1094,7 +1094,7 @@ index 000000000..588bf52ed
 +		pinctrl-0 = <0x31>;
 +		gpio = <0x03 0x16 0x00>;
 +		enable-active-high;
-+		regulator-boot-off;
++		regulator-boot-on;	/* bootloader has the frontlight on */
 +		phandle = <0x32>;
 +	};
 +
@@ -1106,7 +1106,7 @@ index 000000000..588bf52ed
 +		enable-gpios = <0x03 0x0e 0x01>;
 +		power-supply = <0x32>;
 +		brightness-levels = <0 0 1 2 4 8 16 24 32 48 64 96 128 192 224 255>;
-+		default-brightness-level = <0>;
++		default-brightness-level = <15>;	/* full through the boot */
 +		status = "okay";
 +	};
 +
@@ -1631,7 +1631,7 @@ index 2a9f91e81..f3a67885d 100644
  obj-$(CONFIG_MFD_RSMU_SPI)	+= rsmu_spi.o rsmu_core.o
 +obj-$(CONFIG_MFD_TPS65185_TOLINO)	+= tps65185-tolino.o
 diff --git a/drivers/mfd/ntxec.c b/drivers/mfd/ntxec.c
-index 08c68de0f..e5055e76f 100644
+index 08c68de0f..b95bf2f4a 100644
 --- a/drivers/mfd/ntxec.c
 +++ b/drivers/mfd/ntxec.c
 @@ -27,6 +27,7 @@
@@ -1788,7 +1788,7 @@ index 08c68de0f..e5055e76f 100644
  
  	ec = devm_kmalloc(&client->dev, sizeof(*ec), GFP_KERNEL);
  	if (!ec)
-@@ -189,6 +256,27 @@ static int ntxec_probe(struct i2c_client *client)
+@@ -189,6 +256,22 @@ static int ntxec_probe(struct i2c_client *client)
  		if (IS_ERR(ec->regmap))
  			return PTR_ERR(ec->regmap);
  		break;
@@ -1802,21 +1802,16 @@ index 08c68de0f..e5055e76f 100644
 +		n_subdevs = ARRAY_SIZE(ntxec_subdev_shine);
 +
 +		/*
-+		 * The bootloader may leave the frontlight enabled. Force the
-+		 * c851 PWM output off before child devices and consumers probe.
++		 * The bootloader switches the frontlight on; leave it on; the
++		 * backlight driver takes it over at full brightness, so the
++		 * light stays on through the whole boot.
 +		 */
-+		res = regmap_write(ec->regmap,
-+				   NTXEC_REG_FRONTLIGHT_ENABLE,
-+				   ntxec_reg8(0));
-+		if (res < 0)
-+			return dev_err_probe(ec->dev, res,
-+					     "failed to disable frontlight\n");
 +		break;
 +
  	default:
  		dev_err(ec->dev,
  			"Netronix embedded controller version %04x is not supported.\n",
-@@ -224,6 +312,10 @@ static int ntxec_probe(struct i2c_client *client)
+@@ -224,6 +307,10 @@ static int ntxec_probe(struct i2c_client *client)
  		else
  			pm_power_off = ntxec_poweroff;
  
@@ -1827,7 +1822,7 @@ index 08c68de0f..e5055e76f 100644
  		res = register_restart_handler(&ntxec_restart_handler);
  		if (res)
  			dev_err(ec->dev,
-@@ -232,6 +324,9 @@ static int ntxec_probe(struct i2c_client *client)
+@@ -232,6 +319,9 @@ static int ntxec_probe(struct i2c_client *client)
  
  	i2c_set_clientdata(client, ec);
  
@@ -3774,10 +3769,10 @@ index 000000000..b5cc3074e
 +#endif /* _FSL_DEVICE_H_ */
 diff --git a/drivers/video/fbdev/mxc/mxc_epdc_fb.c b/drivers/video/fbdev/mxc/mxc_epdc_fb.c
 new file mode 100644
-index 000000000..d1fae3d8d
+index 000000000..68751defa
 --- /dev/null
 +++ b/drivers/video/fbdev/mxc/mxc_epdc_fb.c
-@@ -0,0 +1,5365 @@
+@@ -0,0 +1,5363 @@
 +/*
 + * Copyright (C) 2010-2011 Freescale Semiconductor, Inc.
 + *
@@ -7973,7 +7968,7 @@ index 000000000..d1fae3d8d
 +}
 +
 +/*
-+ * Boot splash: full-screen GC16 white, then the PGM logo from the built-in
++ * Boot splash: the PGM logo from the built-in
 + * firmware "imx/tolino-splash.pgm" (P5, 8-bit gray, drawn centered in the
 + * *rotated* fb coordinates, i.e. as the user sees the screen). fbcon/getty
 + * replace it once userspace draws on the console.
@@ -8049,14 +8044,12 @@ index 000000000..d1fae3d8d
 +	if (info->var.bits_per_pixel != 8)
 +		return;
 +
-+	/* 1) clean white screen */
++	/*
++	 * The INIT refresh in probe has already cleared the panel to white:
++	 * draw the logo onto a white buffer with one refresh, no extra
++	 * white flash in between.
++	 */
 +	memset(info->screen_base, 0xff, info->fix.smem_len);
-+	ret = epdc_boot_full_update(fb_data, fb_data->wv_modes.mode_gc16,
-+				    INIT_UPDATE_MARKER);
-+	if (ret)
-+		dev_warn(fb_data->dev, "splash: white refresh failed (%d)\n", ret);
-+
-+	/* 2) logo */
 +	ret = request_firmware(&fw, EPDC_SPLASH_FW, fb_data->dev);
 +	if (ret) {
 +		dev_info(fb_data->dev, "splash: no %s (%d)\n", EPDC_SPLASH_FW, ret);

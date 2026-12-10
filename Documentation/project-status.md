@@ -32,7 +32,7 @@ This project ports a modern-ish Linux kernel (Linux **6.12.119**, locally marked
   TPS65185 PMIC: full and partial refreshes, waveform loading, VCOM, panel
   temperature from the TPS65185 thermistor.
 - `/dev/fb0`: 8 bpp grayscale, rotated to portrait 758×1024.
-- Boot splash (white refresh + logo), then the `tolino-ui` home screen;
+- Boot splash (INIT refresh + logo), then the `tolino-ui` home screen;
   the fbcon text console is kept off the panel (`fbcon=map:1`) and can be
   re-attached for debugging.
 - Touch: zForce with packed state/id firmware, calibrated to the portrait
@@ -124,7 +124,7 @@ $HOME/tolino-kernel/
 
 | Kernel path | Purpose / local status |
 |---|---|
-| `drivers/mfd/ntxec.c` | NTX EC MFD core. Modified for c851 child devices and early frontlight PWM safe-off. |
+| `drivers/mfd/ntxec.c` | NTX EC MFD core. Modified for c851 child devices and power off / restart through the EC; since C52 the frontlight stays on from U-Boot. |
 | `drivers/pwm/pwm-ntxec.c` | NTX EC PWM provider driver; used as the PWM backend. |
 | `drivers/power/supply/ntxec-battery.c` | Minimal c851 battery driver currently in use. |
 | `drivers/rtc/rtc-ntxec.c` | NTX EC RTC driver currently in use. |
@@ -315,7 +315,7 @@ frontlight-regulator {
     /* GPIO4_22 / legacy GPIO118 */
     gpio = <... 0x16 0x00>;
     enable-active-high;
-    regulator-boot-off;
+    regulator-boot-on;
 };
 
 tolino-frontlight {
@@ -326,7 +326,7 @@ tolino-frontlight {
     enable-gpios = <... 0x0e 0x01>;
     power-supply = <FRONTLIGHT_REGULATOR_PHANDLE>;
     brightness-levels = <0 0 1 2 4 8 16 24 32 48 64 96 128 192 224 255>;
-    default-brightness-level = <0>;
+    default-brightness-level = <15>;
     status = "okay";
 };
 ```
@@ -511,9 +511,14 @@ static const struct mfd_cell ntxec_subdev_shine[] = {
 
 These correspond to the working RTC, minimal battery, and PWM functions.
 
-### Early frontlight safe-off patch
+### Early frontlight safe-off patch (removed in C52)
 
-`drivers/mfd/ntxec.c` contains a board-specific c851 safe-off action. It writes zero to the EC’s PWM enable register before MFD child devices and consumers probe:
+Until C51 Linux switched the frontlight off early. Since C52 it stays on from
+U-Boot through the whole boot: this write is gone, the rail regulator is
+`regulator-boot-on` and `pwm-backlight` starts at level 15; `tolino-ui` then
+restores the saved level. The old behaviour, for reference:
+
+`drivers/mfd/ntxec.c` contained a board-specific c851 safe-off action. It writes zero to the EC’s PWM enable register before MFD child devices and consumers probe:
 
 ```c
 #define NTXEC_REG_FRONTLIGHT_ENABLE  0xa3
@@ -927,7 +932,7 @@ will end the shell when the intentionally invalid write returns `EINVAL`. This d
 
 ### 15.5 The frontlight safe-off patch is not a bootloader fix
 
-The c851 safe-off write occurs in Linux. It cannot affect behavior before Linux probes the EC. Classify a visible flash using UART boot timing before modifying the kernel further.
+(Up to C51; the patch was removed in C52.) The c851 safe-off write occurs in Linux. It cannot affect behavior before Linux probes the EC. Classify a visible flash using UART boot timing before modifying the kernel further.
 
 ### 15.6 Android GPIO labels are evidence, not complete schematics
 
@@ -952,7 +957,7 @@ root causes: [`epd-display.md`](epd-display.md). Summary:
 - `/dev/fb0`: 8 bpp grayscale (0x00 black, 0xff white), portrait 758×1024 via
   DT `fsl,rotate = <3>`; full refresh: `echo gc16 > /sys/class/graphics/fb0/update`.
 - Panel temperature from the TPS65185 thermistor selects the waveform temperature range.
-- Boot: INIT → white → splash logo → tty1 login (fbcon, Terminus 16×32).
+- Boot: INIT → splash logo → tty1 login (fbcon, Terminus 16×32).
 
 ### Why a normal desktop should wait
 

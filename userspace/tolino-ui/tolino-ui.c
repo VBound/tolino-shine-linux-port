@@ -62,6 +62,19 @@ static void home_draw_noupdate(void);
 static void sim_wait_power(const char *what);
 #endif
 
+/* progress bar visible and moving: redraw it every PROGRESS_MS */
+#define PROGRESS_MS 5000
+
+static int progress_active(void)
+{
+	const struct drive_state *s = drive_get();
+
+	if (!s->playing || s->song_ms <= 0 || s->call_state || !strcmp(s->conn, "none"))
+		return 0;
+	return (state == ST_IDLE && drive_shown) ||
+	       (state == ST_HOME && home_menu_shows_music());
+}
+
 /* bring the background (home or drive screen) up to date */
 static void background_refresh(void)
 {
@@ -168,6 +181,24 @@ static void close_overlay(void)
 
 /* ---------- home screen ---------- */
 
+/*
+ * The logo's box (centre of the screen, as in the boot splash): screens
+ * that keep it there refresh only around it, so it does not flash.
+ */
+static void logo_snap(ui_snap *s)
+{
+	static ui_rect box;
+	ui_image logo;
+
+	if (!box.w && ui_image_load(&logo, HP(HOME_LOGO)) == 0) {
+		box = (ui_rect){ (ui_width() - logo.w) / 2, (ui_height() - logo.h) / 2,
+				 logo.w, logo.h };
+		ui_image_free(&logo);
+	}
+	if (!box.w || ui_snap_take(s, box))
+		*s = (ui_snap){ { 0, 0, 0, 0 }, NULL };
+}
+
 /* white screen with the logo centered; everything else draws on top */
 static void home_draw_noupdate(void)
 {
@@ -187,8 +218,11 @@ static void home_draw_noupdate(void)
 
 static void home_draw(void)
 {
+	ui_snap s;
+
+	logo_snap(&s);		/* e.g. the boot splash: logo stays */
 	home_draw_noupdate();
-	ui_refresh(1);
+	ui_refresh_around(&s, 1);
 }
 
 /* ---------- state screens (sleeping / powered off / restarting) ---------- */
@@ -247,7 +281,9 @@ static void state_screen(int kind)
 	const char *title = "", *hint = "";
 	char extra[64] = "", bat[64];
 	ui_image logo;
+	ui_snap before;
 
+	logo_snap(&before);
 	ui_fill(all, UI_WHITE);
 	/* logo exactly where the boot splash and the home screen have it */
 	if (ui_image_load(&logo, HP(HOME_LOGO)) == 0) {
@@ -292,7 +328,8 @@ static void state_screen(int kind)
 	battery_line(bat, sizeof(bat));
 	if (*bat)
 		ui_text_center((ui_rect){ 0, ui_height() - 80, W, 40 }, bat, 1, UI_BLACK);
-	ui_refresh(1);	/* stays on the panel for a long time: no ghosts */
+	/* stays on the panel for a long time: no ghosts (the logo stays) */
+	ui_refresh_around(&before, 1);
 }
 
 /* ---------- shutdown screen ---------- */
@@ -316,6 +353,20 @@ static const char *shutdown_kind(void)
 			kind = "reboot";
 	}
 	pclose(p);
+	if (!kind) {	/* second opinion: a start job pending on the target */
+		static const char *tg[] = { "poweroff", "halt", "reboot" };
+
+		for (int i = 0; i < 3 && !kind; i++) {
+			snprintf(line, sizeof(line), "systemctl show -p Job --value "
+				 "%s.target 2>/dev/null", tg[i]);
+			p = popen(line, "r");
+			if (p && fgets(line, sizeof(line), p) && atoi(line) > 0)
+				kind = i < 2 ? "poweroff" : "reboot";
+			if (p)
+				pclose(p);
+		}
+	}
+	printf("tolino-ui: stopping, shutdown: %s\n", kind ? kind : "none");
 	return kind;
 }
 
@@ -386,8 +437,13 @@ static void do_suspend(void)
 #endif
 	snprintf(buf, sizeof(buf), "%d", light);
 	write_str(BL "brightness", buf);
-	ui_overlay_restore(&whole);
-	ui_refresh(1);
+	{
+		ui_snap s;
+
+		logo_snap(&s);		/* Sleeping -> home: logo stays */
+		ui_overlay_restore(&whole);
+		ui_refresh_around(&s, 1);
+	}
 	ui_flush_input();
 	if (drive_pending || drive_active())
 		background_refresh();
@@ -418,6 +474,31 @@ static void sim_boot(void)
 }
 #endif
 
+#ifndef TOLINO_HOST
+/*
+ * The final screen is on the panel: start the shutdown and draw nothing
+ * any more, only wait for SIGTERM. The event loop must not run here: a
+ * stopping tolino-carlink reports "disconnected", and that (or the
+ * clock) would draw the home screen over "Powered off".
+ */
+static void system_down(const char *cmd)
+{
+	int ok = system(cmd) == 0;
+	long end = ui_now_ms() + 120 * 1000;
+
+	while (ok && !ui_quit && ui_now_ms() < end)
+		usleep(100 * 1000);
+	if (ui_quit)
+		return;
+	fprintf(stderr, "tolino-ui: \"%s\" did not shut down\n", cmd);
+	final_drawn = -1;	/* still running: back to normal */
+	drive_forget();
+	drive_shown = 0;
+	home_draw();
+	background_refresh();
+}
+#endif
+
 static long menu_action(int act)
 {
 	close_overlay();
@@ -434,7 +515,7 @@ static long menu_action(int act)
 		sim_boot();
 		return ui_now_ms() + WAKE_IGNORE_MS;
 #else
-		system("systemctl reboot");
+		system_down("systemctl reboot");
 #endif
 		break;
 	case ACT_POWEROFF:
@@ -445,7 +526,7 @@ static long menu_action(int act)
 		sim_boot();
 		return ui_now_ms() + WAKE_IGNORE_MS;
 #else
-		system("systemctl poweroff");
+		system_down("systemctl poweroff");
 #endif
 		break;
 	}
@@ -576,6 +657,12 @@ int main(int argc, char **argv)
 			if (timeout < 0 || idle < timeout)
 				timeout = idle;
 		}
+		if (progress_active()) {	/* next 5 s step of the bar */
+			int to_p = (int)(PROGRESS_MS - (long)(ui_now_ms() % PROGRESS_MS));
+
+			if (timeout < 0 || to_p < timeout)
+				timeout = to_p;
+		}
 		{			/* status bar: wake at the next full minute */
 			int to_min = (int)(60000 - (long)time(NULL) % 60 * 1000);
 
@@ -605,6 +692,26 @@ int main(int argc, char **argv)
 					ignore_power_until = t;
 				continue;
 			}
+			/* a pairing code came: show it (connect page) */
+			{
+				static char last_pin[16];
+				const struct drive_state *s;
+
+				drive_reload();
+				s = drive_get();
+				if (*s->pin && strcmp(s->pin, last_pin) && state == ST_IDLE) {
+					snprintf(last_pin, sizeof(last_pin), "%s", s->pin);
+					last_activity = now;
+					if (drive_shown) {
+						drive_forget();
+						drive_shown = 0;
+					}
+					if (!home_menu_open_at(&ov, HOME_GO_PAIR))
+						state = ST_HOME;
+					continue;
+				}
+				snprintf(last_pin, sizeof(last_pin), "%s", s->pin);
+			}
 			if (ui_overlay_is_open(&ov)) {
 				drive_pending = 1;
 				if (state == ST_HOME) {	/* live: the open page */
@@ -616,6 +723,12 @@ int main(int argc, char **argv)
 				background_refresh();
 			}
 			continue;
+		}
+		if (ev.type == UI_EV_TIMEOUT && progress_active()) {
+			if (state == ST_HOME)
+				home_menu_changed();
+			else
+				drive_progress_tick();
 		}
 		if (ev.type == UI_EV_TIMEOUT) {
 			if (time(NULL) % 60 < 2) {	/* minute: clock, battery */

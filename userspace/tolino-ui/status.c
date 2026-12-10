@@ -55,33 +55,57 @@ static int draw_battery(int right, int cy, int cap, int charging)
 	return x;
 }
 
-static int mic_on;
+static int mic_on, speak_on;
 
-void status_set_mic(int on)
+void status_set_icons(int mic, int speak)
 {
-	mic_on = on;
+	mic_on = mic;
+	speak_on = speak;
 }
 
 /*
- * Microphone, about 26x34 with its right edge at right: capsule, holder
- * and stand, all filled black - the phone is listening.
+ * Symbols in the battery's style: 3 px black outlines, about 22 px high.
+ * Each takes the right edge and returns its left edge.
  */
-static void draw_mic(int right, int cy)
-{
-	int x = right - 26, cx = x + 13, top = cy - 17;
 
-	/* capsule 12x20 with cut corners */
-	ui_fill((ui_rect){ cx - 6, top + 2, 12, 16 }, UI_BLACK);
-	ui_fill((ui_rect){ cx - 4, top, 8, 20 }, UI_BLACK);
-	/* holder: U around the lower capsule */
-	ui_fill((ui_rect){ cx - 11, top + 9, 3, 11 }, UI_BLACK);
-	ui_fill((ui_rect){ cx + 8, top + 9, 3, 11 }, UI_BLACK);
-	ui_fill((ui_rect){ cx - 9, top + 20, 18, 3 }, UI_BLACK);
-	ui_fill((ui_rect){ cx - 11, top + 18, 4, 4 }, UI_BLACK);
-	ui_fill((ui_rect){ cx + 7, top + 18, 4, 4 }, UI_BLACK);
-	/* stand and base */
-	ui_fill((ui_rect){ cx - 1, top + 23, 3, 7 }, UI_BLACK);
-	ui_fill((ui_rect){ cx - 7, top + 30, 15, 3 }, UI_BLACK);
+/* microphone: capsule outline, a U below it, a short stand (24 px high) */
+static int draw_mic(int right, int cy)
+{
+	const int t = 3, r = 7;
+	int cx = right - 13, top = cy - 13;
+
+	/* U: lower half of a ring around the capsule */
+	ui_ring(cx, top + 11, 12, t, UI_BLACK);
+	ui_fill((ui_rect){ cx - 13, top - 2, 27, 13 }, UI_WHITE);
+	/* capsule 14x17: two discs and the part between, then hollowed */
+	ui_disc(cx, top + r, r, UI_BLACK);
+	ui_disc(cx, top + 10, r, UI_BLACK);
+	ui_fill((ui_rect){ cx - r, top + r, 2 * r + 1, 3 }, UI_BLACK);
+	ui_disc(cx, top + r, r - t, UI_WHITE);
+	ui_disc(cx, top + 10, r - t, UI_WHITE);
+	ui_fill((ui_rect){ cx - r + t, top + r, 2 * (r - t) + 1, 3 }, UI_WHITE);
+	/* stand */
+	ui_fill((ui_rect){ cx - 1, top + 23, t, 4 }, UI_BLACK);
+	return cx - 13;
+}
+
+/* speaker: box and cone outline, one sound wave (24 px high) */
+static int draw_speaker(int right, int cy)
+{
+	const int t = 3;
+	int x = right - 30;
+	int cone[8] = { x + 9, cy - 5, x + 19, cy - 12, x + 19, cy + 12, x + 9, cy + 5 };
+	int hole[8] = { x + 9, cy - 2, x + 16, cy - 7, x + 16, cy + 7, x + 9, cy + 2 };
+
+	/* wave: part of a ring right of the cone */
+	ui_ring(x + 17, cy, 12, t, UI_BLACK);
+	ui_fill((ui_rect){ x, cy - 13, 24, 27 }, UI_WHITE);
+	/* box + cone outline */
+	ui_fill((ui_rect){ x, cy - 5, 10, 11 }, UI_BLACK);
+	ui_poly_fill(cone, 4, UI_BLACK);
+	ui_fill((ui_rect){ x + t, cy - 5 + t, 10 - t, 11 - 2 * t }, UI_WHITE);
+	ui_poly_fill(hole, 4, UI_WHITE);
+	return x;
 }
 
 void status_draw(const char *label)
@@ -109,7 +133,9 @@ void status_draw(const char *label)
 		if (cap >= 0)
 			left = draw_battery(r.w - 10, cy, cap, !strcmp(st, "Charging"));
 		if (mic_on)
-			draw_mic(left - 16, cy);
+			left = draw_mic(left - 14, cy);
+		if (speak_on)
+			draw_speaker(left - 14, cy);
 	}
 	ui_fill((ui_rect){ 0, STATUS_H - 2, r.w, 2 }, UI_BLACK);
 }

@@ -13,7 +13,7 @@ Working:
 - **E Ink display**: i.MX50 EPDC + TPS65185 PMIC, `/dev/fb0` (8 bpp
   grayscale, portrait 758×1024), full and partial refreshes, waveform
   temperature from the PMIC thermistor
-- Boot splash (white refresh + logo), then a minimal e-ink UI
+- Boot splash (INIT refresh + logo; frontlight on throughout), then a minimal e-ink UI
   ([`userspace/tolino-ui`](userspace/tolino-ui)): home screen, power menu
   (Suspend/Restart/Power off), frontlight slider (hold the frontlight
   button 3 s), status bar (clock, battery), "Sleeping" / "Powered off" /

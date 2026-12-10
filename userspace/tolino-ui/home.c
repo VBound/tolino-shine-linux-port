@@ -33,6 +33,7 @@ enum { PG_MAIN, PG_SETTINGS, PG_PHONE, PG_MUSIC, PG_CONNECTING, PG_DEST,
 enum { B_CLOSE = 1, B_BACK, B_NAV, B_SETTINGS, B_PHONE, B_MUSIC, B_ASSIST,
        B_ANSWER, B_REJECT, B_HANGUP,
        B_PREV, B_PLAY, B_NEXT, B_SPEAK, B_PAIR, B_SAVED, B_SETTINGS_BACK,
+       B_DISCONNECT,
        B_SAVED_BACK, B_FORGET_YES, B_DEV0 = 100 };	/* B_DEV0 + n: n-th phone */
 enum { IC_NONE, IC_PREV, IC_PLAY, IC_NEXT };
 
@@ -50,6 +51,11 @@ static int nbtn, page, pressed = -1;
 static int direct;		/* opened from a home-screen field: back closes */
 static int go_assist;		/* connecting for the voice assistant */
 static int want_drive;		/* closed for the route: show the drive screen */
+
+int home_menu_shows_music(void)
+{
+	return page == PG_MUSIC;
+}
 
 int home_menu_wants_drive(void)
 {
@@ -213,16 +219,42 @@ static void page_settings(const struct drive_state *s)
 
 	title(tr("Settings"));
 	devices_read();
-	if (c && *s->bt_addr)
-		snprintf(ph, sizeof(ph), "%s (%s)", dev_name(s->bt_addr), c);
-	y = field(y, tr("Phone"), c ? (*ph ? ph : c) : tr("Not connected"), NULL);
+	if (c) {
+		/* name big; model and connection type below */
+		const char *name = *s->phone_name ? s->phone_name :
+				   *s->bt_addr ? dev_name(s->bt_addr) : c;
+		char sub[160];
+
+		snprintf(sub, sizeof(sub), "%s%s%s", s->phone_model,
+			 *s->phone_model ? " - " : "", c);
+		snprintf(ph, sizeof(ph), "%s", name);
+		y = field(y, tr("Phone"), ph, strcmp(name, c) ? sub : s->phone_model);
+	} else {
+		y = field(y, tr("Phone"), tr("Not connected"), NULL);
+	}
 	if (*s->bt_name && *s->fw)
 		snprintf(info, sizeof(info), tr("Bluetooth name: %s - firmware %s"),
 			 s->bt_name, s->fw);
 	field(y, tr("Carlinkit dongle"), tr(s->dongle ? "Connected" : "Not found"), info);
-	add(B_PAIR, (ui_rect){ 30, 605, W - 60, 120 }, tr("Connect phone"), 2);
+	/* connected: offer to disconnect, else how to connect */
+	if (c)
+		add(B_DISCONNECT, (ui_rect){ 30, 605, W - 60, 120 }, tr("Disconnect phone"), 2);
+	else
+		add(B_PAIR, (ui_rect){ 30, 605, W - 60, 120 }, tr("Connect phone"), 2);
 	add(B_SAVED, (ui_rect){ 30, 745, W - 60, 120 }, tr("Saved devices"), 2);
 	add(B_BACK, (ui_rect){ 30, 885, W - 60, 110 }, tr("Back"), 2);
+}
+
+/* pairing code from the dongle, big, with a hint; returns the next y */
+static int pin_block(const struct drive_state *s, int y)
+{
+	if (!*s->pin)
+		return y;
+	ui_text(30, y, tr("Pairing code"), 1, UI_BLACK);
+	ui_text_fit(30, y + 40, W - 60, s->pin, 3, UI_BLACK);
+	ui_text_wrap((ui_rect){ 30, y + 140, W - 60, 64 },
+		     tr("Enter or confirm this code on the phone."), 1, UI_BLACK, 2);
+	return y + 220;
 }
 
 /*
@@ -261,8 +293,10 @@ static void page_pair(const struct drive_state *s)
 		ui_text_wrap((ui_rect){ 30, y, W - 60, 128 }, tr("Dongle not found"), 2, UI_BLACK, 2);
 	} else if (c) {
 		snprintf(ok, sizeof(ok), tr("Connected: %s"),
-			 *s->bt_addr ? dev_name(s->bt_addr) : c);
+			 *s->phone_name ? s->phone_name : *s->bt_addr ? dev_name(s->bt_addr) : c);
 		ui_text_wrap((ui_rect){ 30, y, W - 60, 128 }, ok, 2, UI_BLACK, 2);
+	} else if (*s->pin) {
+		pin_block(s, y);
 	} else {
 		ui_text_wrap((ui_rect){ 30, y, W - 60, 128 },
 			     tr("Waiting for the phone ..."), 2, UI_BLACK, 2);
@@ -323,7 +357,9 @@ static void page_connecting(const struct drive_state *s)
 	} else {
 		ui_text_wrap((ui_rect){ 30, 190, W - 60, 128 }, tr("Connect phone"), 2, UI_BLACK, 2);
 		y = pair_steps(s, 290) + 20;
-		if (!go_assist)
+		if (*s->pin)
+			pin_block(s, y);
+		else if (!go_assist)
 			ui_text_wrap((ui_rect){ 30, y, W - 60, 96 },
 				     tr("The route appears here as soon as the phone is connected."),
 				     1, UI_BLACK, 3);
@@ -339,7 +375,7 @@ static void page_dest(const struct drive_state *s)
 	title(tr("Destination"));
 	ui_text_fit(30, 200, W - 60, tr("Say the destination"), 2, UI_BLACK);
 	ui_text_wrap((ui_rect){ 30, 290, W - 60, 160 },
-		     tr("The voice assistant of the phone is listening. Say for example: \"Navigate to Bremsstrasse 5\"."),
+		     tr("The voice assistant of the phone is listening. Say for example: \"Navigate to the main station\"."),
 		     1, UI_BLACK, 5);
 	b = add(B_SPEAK, (ui_rect){ 30, 560, W - 60, 160 }, tr("Speak again"), 2);
 	snprintf(b->sub, sizeof(b->sub), "%s", tr("Starts the voice assistant"));
@@ -402,8 +438,21 @@ static void page_music(const struct drive_state *s)
 	btn[nbtn++] = (hbtn){ .r = { 30, 560, 210, 200 }, .id = B_PREV, .icon = IC_PREV };
 	btn[nbtn++] = (hbtn){ .r = { 274, 560, 210, 200 }, .id = B_PLAY, .icon = IC_PLAY };
 	btn[nbtn++] = (hbtn){ .r = { 518, 560, 210, 200 }, .id = B_NEXT, .icon = IC_NEXT };
-	ui_text_center((ui_rect){ 30, 780, W - 60, 40 },
-		       tr(s->playing ? "Playing" : "Paused"), 1, UI_BLACK);
+	{
+		int pos = drive_song_pos(s);
+		char line[96], a[12], b[12];
+
+		if (pos >= 0 && *s->title) {
+			drive_progress_draw((ui_rect){ 30, 520, W - 60, 16 }, s);
+			drive_fmt_time(pos, a, sizeof(a));
+			drive_fmt_time(s->song_ms, b, sizeof(b));
+			snprintf(line, sizeof(line), "%s  -  %s / %s",
+				 tr(s->playing ? "Playing" : "Paused"), a, b);
+		} else {
+			snprintf(line, sizeof(line), "%s", tr(s->playing ? "Playing" : "Paused"));
+		}
+		ui_text_center((ui_rect){ 30, 780, W - 60, 40 }, line, 1, UI_BLACK);
+	}
 	add(B_BACK, (ui_rect){ 30, 885, W - 60, 110 }, tr("Back"), 2);
 }
 
@@ -490,6 +539,7 @@ int home_menu_open_at(ui_overlay *ov, int go)
 		page_show(PG_CONNECTING);
 		return 0;
 	case HOME_GO_MUSIC:    page_show(PG_MUSIC);    return 0;
+	case HOME_GO_PAIR:     page_show(PG_PAIR);     return 0;
 	case HOME_GO_PHONE:    page_show(PG_PHONE);    return 0;
 	default:               page_show(PG_SETTINGS); return 0;
 	}
@@ -682,6 +732,9 @@ int home_menu_touch(const ui_event *ev)
 		case B_NAV:
 			return nav_step(1);
 		case B_SPEAK: drive_send("assistant"); break;
+		case B_DISCONNECT:
+			drive_send("disconnect");	/* the page follows the state */
+			break;
 		case B_PAIR:
 			drive_send("connect");
 			page_show(PG_PAIR);

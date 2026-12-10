@@ -1,3 +1,4 @@
+414b4c656 tolino-shine: keep the frontlight on through boot, splash without white flash
 78943644e mfd: ntxec: request the EC restart before device shutdown
 59f506dd4 i2c: imx: bound the bus-busy wait in atomic mode
 d5c0566ac mfd: ntxec: restart through the EC before the SoC watchdog

@@ -43,7 +43,7 @@ not redistributed here.
 ## Behaviour
 
 - Probe: waveform load → TPS65185 temperature → Mode0 INIT → fb
-  registration → GC16 white → splash logo (waveform 3) (PGM, centered) → fbcon.
+  registration → splash logo (waveform 3) (PGM, centered) → fbcon.
 - Rotation: the no-PxP copy path rotates in software (UR/CW/UD/CCW) into
   the same layout the PxP would produce.
 - Temperature: re-read on panel power-up, at most every 30 s.

@@ -64,7 +64,7 @@ Verified on the device:
 - Panel temperature read from the TPS65185 thermistor (TMST1/TMST_VALUE)
   at probe and on panel power-up (max. every 30 s) -> waveform
   temperature range (e.g. 25 C -> range 8).
-- Boot: INIT refresh -> full GC16 white -> centered splash logo
+- Boot: INIT refresh -> centered splash logo (C52: no separate white GC16)
   (`imx/tolino-splash.pgm`, built in) -> tty1 login once getty starts.
 - Text console: fbcon draws are pushed as partial DU updates (40 ms
   coalescing), black text on white, font Terminus 16x32 (47x32 chars,
@@ -259,12 +259,18 @@ Frontlight power sequence:
 - period: 200000 ns
 - backlight class device: `tolino-frontlight`
 
-Safety measures:
+Boot behaviour (since C52): the light stays on through the whole boot.
 
-- EC PWM enable register 0xa3 is forced off during c851 core probe.
+- U-Boot switches the frontlight on ("turning on FL").
+- ntxec no longer forces EC register 0xa3 off at probe.
+- the rail regulator is regulator-boot-on (was boot-off).
+- pwm-backlight starts at default-brightness-level 15 (full); tolino-ui
+  then restores the user's saved level.
 - brightness table contains duplicate zero levels at indices 0 and 1.
-- default brightness is zero.
 - systemd backlight-state restoration is masked.
+
+Earlier (until C51) the light was forced off at EC probe with default level
+0; the zero-state checks below date from then.
 - verified zero state:
   - brightness 0
   - actual brightness 0

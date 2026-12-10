@@ -18,6 +18,10 @@
  * atomically), images next to it; every change sends a datagram to
  * /run/tolino-ui.sock so tolino-ui redraws.
  *
+ * Audio: by default (--audio phone) sound and microphone stay with the
+ * phone, so a Bluetooth headset connected to it is used. --audio host
+ * asks for the host's microphone.
+ *
  * Microphone (voice assistant, calls): when the dongle asks for it
  * (command 1 / audio command 4 or 8) the -m command is started and its
  * output - raw s16le mono at the rate given for %d (16 kHz, 8 kHz for
@@ -67,6 +71,8 @@ enum {
 	T_FORGET_BT_ADDR = 0x22,	/* to the dongle: remove a paired phone */
 	T_BOX_SETTINGS = 0x19,		/* from the dongle: JSON incl. DevList */
 	T_BT_CONNECT_START = 0x23, T_BT_CONNECTED = 0x24, T_BT_DISCONNECT = 0x25,
+	T_PAIR_PIN = 0x2b,		/* from the dongle: PIN while pairing */
+	T_DISCONNECT_PHONE = 0x0f,	/* to the dongle: drop the phone */
 	T_MEDIA = 0x2a, T_SEND_FILE = 0x99,
 	T_HEARTBEAT = 0xaa, T_VERSION = 0xcc,
 };
@@ -117,6 +123,13 @@ static struct {
 	int  call_dir;
 	char call_name[S], call_number[64];
 	int  mic;			/* the dongle wants microphone audio */
+	int  nav_speak;			/* navigation announcement playing */
+	char phone_model[64];		/* e.g. "Example Phone" (BoxSettings) */
+	char phone_name[64];		/* the phone's Bluetooth name */
+	char pin[16];			/* pairing PIN, while pairing */
+	long pin_at;			/* when it came (monotonic ms) */
+	int  song_ms, pos_ms;		/* track length, position at pos_at */
+	long long pos_at;		/* wall clock ms (tolino-ui extrapolates) */
 	int  call_status_seen;		/* phone sends CallStatus (CarPlay) */
 } st;
 
@@ -129,6 +142,7 @@ static const char *mic_cmd =
 #else
 	"";			/* -m: e.g. a Bluetooth headset via arecord */
 #endif
+static int phone_audio = 1;			/* --audio phone (default) | host */
 static pid_t mic_pid = -1;
 static int mic_fd = -1, mic_decode = 5;		/* 5: 16 kHz mono, 3: 8 kHz */
 static size_t mic_have;
@@ -232,7 +246,11 @@ static void state_write(void)
 	fprintf(f, "call_state=%d\ncall_dir=%d\n", st.call_state, st.call_dir);
 	put_s(f, "call_name", st.call_name);
 	put_s(f, "call_number", st.call_number);
-	fprintf(f, "mic=%d\n", st.mic);
+	fprintf(f, "mic=%d\nnav_speak=%d\n", st.mic, st.nav_speak);
+	put_s(f, "phone_model", st.phone_model);
+	put_s(f, "phone_name", st.phone_name);
+	put_s(f, "pin", st.pin);
+	fprintf(f, "song_ms=%d\npos_ms=%d\npos_at=%lld\n", st.song_ms, st.pos_ms, st.pos_at);
 	fclose(f);
 	rename(HP(RUN_DIR "/state.tmp"), HP(RUN_DIR "/state"));
 	notify_ui();
@@ -524,6 +542,35 @@ static void parse_paired_list(const uint8_t *p, uint32_t n)
 	st.dev_ver++;
 }
 
+/* "key":"value" from a JSON text */
+static int json_get(const char *js, const char *key, char *out, size_t n)
+{
+	char pat[48];
+	const char *p;
+
+	snprintf(pat, sizeof(pat), "\"%s\":\"", key);
+	p = strstr(js, pat);
+	if (!p)
+		return 0;
+	json_str(p + strlen(pat) - 1, out, n);	/* from the opening quote */
+	return 1;
+}
+
+/* BoxSettings after a phone connected: model and Bluetooth name */
+static void parse_phone_info(const char *js)
+{
+	if (!strstr(js, "\"MDModel\""))
+		return;
+	char v[64];
+
+	/* the first message may still have empty fields */
+	if (json_get(js, "MDModel", v, sizeof(v)) && *v)
+		snprintf(st.phone_model, sizeof(st.phone_model), "%s", v);
+	if (json_get(js, "btName", v, sizeof(v)) && *v)
+		snprintf(st.phone_name, sizeof(st.phone_name), "%s", v);
+	DBG("phone: %s (%s)", st.phone_model, st.phone_name);
+}
+
 /* BoxSettings JSON: "DevList":[{"id":"AA:..","type":"AndroidAuto","name":".."},..] */
 static void parse_devlist(const char *js)
 {
@@ -644,21 +691,48 @@ static void handle_navi(const char *json)
 
 /* --- media --- */
 /*
- * Android Auto: the play state follows from MediaSongPlayTime - it is sent
- * again with the same value while paused, a moving one while playing. For
- * a moment after the UI's play/pause the guess from the button is kept.
+ * Android Auto sends no play state, and the position (MediaSongPlayTime)
+ * only on events - pause, resume, seek, a call - never while simply
+ * playing. So a report marks a change: if the position moved on as much
+ * as the time since the last report, the track played through and has
+ * now stopped; if it moved much less, it was stopped and plays again.
+ * For a moment after the UI's play/pause the guess from the button is
+ * kept.
  */
 static long pt_last = -1, pt_last_at, play_toggled_at = -100000;
+
+static long long wall_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_REALTIME, &ts);
+	return ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
+}
+
+/* position now, extrapolated while playing */
+static int drive_pos_now(void)
+{
+	long long p = st.pos_ms;
+
+	if (st.playing && st.pos_at > 0)
+		p += wall_ms() - st.pos_at;
+	return st.song_ms > 0 && p > st.song_ms ? st.song_ms : (int)p;
+}
 
 static void play_time(long v)
 {
 	long t = now_ms();
 
-	if (!st.play_status_seen && pt_last >= 0 && t - play_toggled_at > 2500) {
-		if (v != pt_last)
-			st.playing = 1;
-		else if (t - pt_last_at >= 1500)
-			st.playing = 0;
+	st.pos_ms = v;
+	st.pos_at = wall_ms();
+	if (!st.play_status_seen && pt_last >= 0 && t - play_toggled_at > 2500 &&
+	    t - pt_last_at >= 1500) {
+		long played = v - pt_last, elapsed = t - pt_last_at;
+
+		if (played < 0 || played > elapsed + 3000)
+			st.playing = 1;		/* jumped: seek, plays on */
+		else
+			st.playing = played < elapsed - 3000;
 	}
 	pt_last = v;
 	pt_last_at = t;
@@ -672,8 +746,11 @@ static void media_cb(const char *k, const char *s, long v, int str)
 		 * the play/pause button of tolino-ui toggles it (cmd_handle).
 		 */
 		if (!st.play_status_seen && strcmp(st.title, s)) {
-			st.playing = 1;
-			pt_last = -1;
+			st.playing = 1;		/* a new track starts playing */
+			pt_last = 0;
+			pt_last_at = now_ms();
+			st.pos_ms = 0;
+			st.pos_at = wall_ms();
 		}
 		cpy(st.title, sizeof(st.title), s);
 	}
@@ -685,6 +762,8 @@ static void media_cb(const char *k, const char *s, long v, int str)
 		cpy(st.media_app, sizeof(st.media_app), s);
 	else if (!strcmp(k, "MediaSongPlayTime") && !str)
 		play_time(v);
+	else if (!strcmp(k, "MediaSongDuration") && !str)
+		st.song_ms = v;
 	else if (!strcmp(k, "MediaPlayStatus")) {
 		st.play_status_seen = 1;
 		st.playing = v == 1;
@@ -879,7 +958,8 @@ static void mic_on(void)
 	mic_fd = pfd[0];
 	fcntl(mic_fd, F_SETFL, O_NONBLOCK);
 	mic_have = 0;
-	LOG("microphone on (%d Hz): %s", mic_rate(), cmd);
+	LOG("microphone on (%d Hz)%s: %s", mic_rate(),
+	    phone_audio ? " - the phone asked despite phone mic" : "", cmd);
 }
 
 static void mic_stop(void)
@@ -941,12 +1021,25 @@ static void dongle_init(void)
 	/* DashboardInfo: bit0 media player, bit2 route guidance */
 	snprintf(box, sizeof(box),
 		 "{\"mediaDelay\":300,\"autoConn\":true,\"syncTime\":%ld,\"androidAutoSizeW\":800,"
-		 "\"androidAutoSizeH\":480,\"DashboardInfo\":5}", (long)ts.tv_sec);
+		 "\"androidAutoSizeH\":480,\"DashboardInfo\":5,\"UseBTPhone\":0}",
+		 (long)ts.tv_sec);
 	usb_send(T_BOX_SETTINGS, box, strlen(box));
 	send_u32(T_COMMAND, 1000);	/* wifiEnable */
 	send_u32(T_COMMAND, 25);	/* 5 GHz */
-	send_u32(T_COMMAND, 7);		/* UseCarMic: audio from the -m source */
-	send_u32(T_COMMAND, 22);	/* audioTransferOn: audio stays on the phone/BT */
+	if (phone_audio) {
+		/*
+		 * sound and microphone stay with the phone - and so with a
+		 * Bluetooth headset connected to it. (Not UseBTPhone: calls
+		 * would then bypass the dongle and not be reported at all.)
+		 * Android Auto may still ask for a microphone: then the -m
+		 * source is used, if any.
+		 */
+		send_u32(T_COMMAND, 21);	/* UsePhoneMic */
+		send_u32(T_COMMAND, 22);	/* UseBluetoothAudio */
+	} else {
+		send_u32(T_COMMAND, 7);		/* UseCarMic: the -m source */
+		send_u32(T_COMMAND, 22);	/* sound stays on the phone / BT */
+	}
 	send_file_u32("/etc/android_work_mode", 1);
 }
 
@@ -974,7 +1067,17 @@ static void handle_message(uint32_t type, const uint8_t *p, uint32_t n)
 		break;
 	case T_BOX_SETTINGS:
 		DBG("box settings (%u bytes)", n);
+		if (verbose > 1)
+			DBG("  %s", (const char *)p);
 		parse_devlist((const char *)p);
+		parse_phone_info((const char *)p);
+		state_write();
+		break;
+	case T_PAIR_PIN:
+		snprintf(st.pin, sizeof(st.pin), "%.*s",
+			 (int)strnlen((const char *)p, n), (const char *)p);
+		st.pin_at = now_ms();
+		LOG("pairing PIN %s", st.pin);
 		state_write();
 		break;
 	case T_BT_CONNECT_START:
@@ -1024,6 +1127,10 @@ static void handle_message(uint32_t type, const uint8_t *p, uint32_t n)
 			mic_on();
 		else if (v == 2)	/* StopRecordMic */
 			mic_stop();
+		else if ((v == 506 || v == 507) && st.nav_speak != (v == 506)) {
+			st.nav_speak = v == 506;	/* navigation announcement */
+			state_write();
+		}
 		break;
 	case T_AUDIO:		/* only 13-byte commands get here */
 		if (n == 13) {
@@ -1041,6 +1148,10 @@ static void handle_message(uint32_t type, const uint8_t *p, uint32_t n)
 					mic_on();
 				}
 			}
+			if ((c == 6 || c == 7) && st.nav_speak != (c == 6)) {
+				st.nav_speak = c == 6;	/* navigation announcement */
+				state_write();
+			}
 			if (c == 4 || c == 8)		/* call / Siri start */
 				mic_on();
 			else if (c == 5 || c == 9)
@@ -1050,6 +1161,15 @@ static void handle_message(uint32_t type, const uint8_t *p, uint32_t n)
 			 * the call state comes from the audio commands then
 			 * (no name or number)
 			 */
+			if (!st.play_status_seen && (c == 14 || c == 4) && st.playing) {
+				int p = drive_pos_now();
+
+				st.playing = 0;		/* a call pauses the music */
+				st.pos_ms = p;
+				st.pos_at = wall_ms();
+				pt_last = p;
+				pt_last_at = now_ms();
+			}
 			if (!st.call_status_seen && (c == 14 || c == 4 || c == 5)) {
 				st.call_state = c == 14 ? 2 : c == 4 ? 3 : 0;
 				if (!st.call_state)
@@ -1273,6 +1393,10 @@ static void session(const char *path)
 		}
 		cmd_poll();
 		mic_pump();
+		if (*st.pin && (t - st.pin_at > 120000 || strcmp(st.conn, "none"))) {
+			st.pin[0] = 0;		/* pairing over */
+			state_write();
+		}
 		if (t >= next_hb) {
 			usb_send(T_HEARTBEAT, NULL, 0);
 			next_hb = t + 2000;
@@ -1337,6 +1461,11 @@ static void cmd_poll(void)
 			state_write();
 			continue;
 		}
+		if (!strcmp(b, "disconnect") && usb_fd >= 0) {
+			LOG("disconnecting the phone (UI)");
+			usb_send(T_DISCONNECT_PHONE, NULL, 0);
+			continue;
+		}
 		if (usb_fd < 0 || !strcmp(st.conn, "none")) {
 			DBG("command %s ignored: no phone", b);
 			continue;
@@ -1345,7 +1474,13 @@ static void cmd_poll(void)
 		if (!strcmp(b, "playpause")) {
 			send_u32(T_COMMAND, K_PLAY_PAUSE);
 			if (!st.play_status_seen) {	/* Android Auto: guess it */
+				int p = drive_pos_now();	/* bar stops / goes on here */
+
 				st.playing = !st.playing;
+				st.pos_ms = p;
+				st.pos_at = wall_ms();
+				pt_last = p;
+				pt_last_at = now_ms();
 				play_toggled_at = now_ms();
 				state_write();
 			}
@@ -1428,8 +1563,11 @@ int main(int argc, char **argv)
 			verbose = 2;
 		else if (!strcmp(argv[i], "-m") && i + 1 < argc)
 			mic_cmd = argv[++i];
+		else if (!strcmp(argv[i], "--audio") && i + 1 < argc)
+			phone_audio = strcmp(argv[++i], "host") != 0;
 		else if (strcmp(argv[i], "--demo")) {
-			fprintf(stderr, "usage: tolino-carlink [-v|-vv] [-m 'mic command, %%d = rate'] [--demo]\n");
+			fprintf(stderr, "usage: tolino-carlink [-v|-vv] [--audio phone|host]\n"
+				"                      [-m 'mic command, %%d = rate'] [--demo]\n");
 			return 1;
 		}
 	}

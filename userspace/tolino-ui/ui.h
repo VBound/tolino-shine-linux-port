@@ -89,6 +89,14 @@ int  ui_snap_take(ui_snap *s, ui_rect r);
 void ui_update_changed(ui_snap *s, int wait);
 void ui_snap_drop(ui_snap *s);
 
+/*
+ * Screen change around a fixed picture (the logo): s is a snapshot of its
+ * box taken before redrawing. If the box still holds the same pixels, one
+ * partial GC16 update of the whole screen drives only the changed pixels,
+ * so the picture does not flash; otherwise like ui_refresh(deep). Drops s.
+ */
+void ui_refresh_around(ui_snap *s, int deep);
+
 /* overlay: remember what is underneath, restore it (GC16) on close */
 typedef struct { ui_rect r; uint8_t *saved; } ui_overlay;
 int  ui_overlay_open(ui_overlay *o, ui_rect r);

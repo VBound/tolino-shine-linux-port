@@ -692,6 +692,27 @@ void ui_refresh(int deep)
 	ghost = 0;
 }
 
+void ui_refresh_around(ui_snap *s, int deep)
+{
+	ui_rect k = s->r;
+	int same = s->px != NULL;
+
+	for (int y = 0; same && y < k.h; y++)
+		same = !memcmp(s->px + y * k.w, fb + (k.y + y) * stride + k.x, k.w);
+	ui_snap_drop(s);
+	if (!same || !k.w || !k.h) {
+		ui_refresh(deep);
+		return;
+	}
+	/*
+	 * One update for the whole screen, all at once: partial mode drives
+	 * only the pixels that change (with the full GC16 waveform), so the
+	 * unchanged logo does not flash.
+	 */
+	send_update((ui_rect){ 0, 0, W, H }, UI_GC16, 0, 1);
+	ghost = 0;
+}
+
 int ui_ghost_count(void) { return ghost; }
 
 int ui_snap_take(ui_snap *s, ui_rect r)

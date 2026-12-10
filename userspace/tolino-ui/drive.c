@@ -47,7 +47,10 @@ static void kv_set(struct drive_state *s, const char *k, const char *v)
 	NUM(turn_s, "turn_s") NUM(dest_m, "dest_m") NUM(dest_s, "dest_s")
 	NUM(icon_ver, "icon_ver") NUM(playing, "playing")
 	NUM(cover_ver, "cover_ver") NUM(call_state, "call_state")
-	NUM(call_dir, "call_dir") NUM(mic, "mic")
+	NUM(call_dir, "call_dir") NUM(mic, "mic") NUM(nav_speak, "nav_speak")
+	STR(phone_model) STR(phone_name) STR(pin)
+	NUM(song_ms, "song_ms") NUM(pos_ms, "pos_ms")
+	if (!strcmp(k, "pos_at")) { s->pos_at = atoll(v); return; }
 #undef STR
 #undef NUM
 }
@@ -155,7 +158,7 @@ int drive_active(void)
 int drive_reload(void)
 {
 	state_read(&cur);
-	status_set_mic(cur.mic);	/* indicator in every status bar */
+	status_set_icons(cur.mic, cur.nav_speak);	/* in every status bar */
 	return drive_active();
 }
 
@@ -180,6 +183,8 @@ static const ui_rect R_BAR   = { 0, 0, 758, STATUS_H };
 static const ui_rect R_NAV   = { 0, 60, 758, 545 };
 static const ui_rect R_SYM   = { 20, 80, 300, 300 };
 static const ui_rect R_DIST  = { 340, 90, 400, 140 };
+static const ui_rect R_TURN  = { 340, 236, 400, 40 };	/* "in 25 s" */
+static const ui_rect R_FOOT  = { 0, 905, 758, 90 };	/* progress + app row */
 static const ui_rect R_MEDIA = { 0, 612, 758, 412 };
 
 /* manoeuvre symbol drawn with shapes (CarPlay sends no icon) */
@@ -261,6 +266,26 @@ static void draw_dist(const struct drive_state *s)
 		    UI_BLACK);
 }
 
+/* time to the turn (Android Auto): 5 s steps below a minute */
+static void fmt_turn(int sec, char *b, size_t n)
+{
+	if (sec < 0)
+		b[0] = 0;
+	else if (sec < 60)
+		snprintf(b, n, tr("in %d s"), (sec + 4) / 5 * 5);
+	else
+		snprintf(b, n, tr("in %d min"), (sec + 30) / 60);
+}
+
+static void draw_turn(const struct drive_state *s)
+{
+	char t[32];
+
+	ui_fill(R_TURN, UI_WHITE);
+	fmt_turn(s->turn_s, t, sizeof(t));
+	ui_text_fit(R_TURN.x, R_TURN.y, R_TURN.w, t, 1, UI_BLACK);
+}
+
 static void draw_nav(const struct drive_state *s)
 {
 	ui_fill(R_NAV, UI_WHITE);
@@ -292,7 +317,8 @@ static void draw_nav(const struct drive_state *s)
 		}
 	}
 	draw_dist(s);
-	ui_text_wrap((ui_rect){ 340, 250, 400, 140 }, s->maneuver, 1, UI_BLACK, 4);
+	draw_turn(s);
+	ui_text_wrap((ui_rect){ 340, 285, 400, 100 }, s->maneuver, 1, UI_BLACK, 3);
 	/* road: big, two lines */
 	ui_text_wrap((ui_rect){ 20, 400, 718, 128 }, s->road, 2, UI_BLACK, 2);
 	/* destination line */
@@ -353,6 +379,59 @@ static int call_hit(const struct drive_state *s, int x, int y)
 	return ui_hit(R_CB_HANGUP, x, y) ? CB_HANGUP : -1;
 }
 
+int drive_song_pos(const struct drive_state *s)
+{
+	struct timespec ts;
+	long long now, p;
+
+	if (s->song_ms <= 0 || s->pos_at <= 0)
+		return -1;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	now = ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
+	p = s->pos_ms + (s->playing && now > s->pos_at ? now - s->pos_at : 0);
+	return p > s->song_ms ? s->song_ms : (int)p;
+}
+
+void drive_fmt_time(int ms, char *b, size_t n)
+{
+	int sec = ms < 0 ? 0 : ms / 1000;
+
+	snprintf(b, n, "%d:%02d", sec / 60, sec % 60);
+}
+
+void drive_progress_draw(ui_rect r, const struct drive_state *s)
+{
+	int pos = drive_song_pos(s), t = 3, inner = r.w - 2 * t - 2;
+
+	ui_fill(r, UI_WHITE);
+	if (pos < 0)
+		return;
+	ui_frame(r, t, UI_BLACK);
+	ui_fill((ui_rect){ r.x + t + 1, r.y + t + 1,
+			   (int)((long long)inner * pos / s->song_ms), r.h - 2 * t - 2 }, UI_BLACK);
+}
+
+/* bottom of the music block: progress bar, play state, app, times */
+static void draw_footer(const struct drive_state *s)
+{
+	int y0 = R_MEDIA.y + 340, cy = y0 + 16, pos = drive_song_pos(s);
+	char tm[32] = "";
+
+	ui_fill(R_FOOT, UI_WHITE);
+	drive_progress_draw((ui_rect){ 20, R_MEDIA.y + 300, 718, 16 }, s);
+	if (pos >= 0) {
+		char a[12], b[12];
+
+		drive_fmt_time(pos, a, sizeof(a));
+		drive_fmt_time(s->song_ms, b, sizeof(b));
+		snprintf(tm, sizeof(tm), "%s / %s", a, b);
+		ui_text(738 - ui_text_width(tm, 1), y0, tm, 1, UI_BLACK);
+	}
+	drive_play_icon(31, cy, 22, s->playing, UI_BLACK);
+	ui_text_fit(56, y0, 682 - (*tm ? ui_text_width(tm, 1) + 30 : 0), s->media_app, 1,
+		    UI_BLACK);
+}
+
 static void draw_media(const struct drive_state *s)
 {
 	int tx = 20, tw = 718;
@@ -394,12 +473,7 @@ static void draw_media(const struct drive_state *s)
 		y += 16;
 		ui_text_wrap((ui_rect){ tx, y, tw, 64 }, s->album, 1, UI_BLACK, 2);
 	}
-	{
-		int y0 = R_MEDIA.y + 340, cy = y0 + 16;
-
-		drive_play_icon(31, cy, 22, s->playing, UI_BLACK);
-		ui_text_fit(56, y0, 682, s->media_app, 1, UI_BLACK);
-	}
+	draw_footer(s);
 }
 
 /* ---------- redraw logic ---------- */
@@ -443,7 +517,8 @@ void drive_update(void)
 		drive_draw_full();
 		return;
 	}
-	if (strcmp(cur.conn, shown.conn) || cur.mic != shown.mic) {
+	if (strcmp(cur.conn, shown.conn) || cur.mic != shown.mic ||
+	    cur.nav_speak != shown.nav_speak) {
 		ui_snap snap;
 
 		ui_snap_take(&snap, R_BAR);
@@ -466,12 +541,28 @@ void drive_update(void)
 			draw_dist(&cur);
 			ui_update_changed(&snap, 0);
 		}
+		fmt_turn(cur.turn_s, dn, sizeof(dn));
+		fmt_turn(shown.turn_s, ds, sizeof(ds));
+		if (cur.nav_active && strcmp(dn, ds)) {
+			ui_snap snap;
+
+			ui_snap_take(&snap, R_TURN);
+			draw_turn(&cur);
+			ui_update_changed(&snap, 0);
+		}
 	}
 	if (media_changed(&cur, &shown)) {
 		ui_snap snap;
 
 		ui_snap_take(&snap, R_MEDIA);	/* e.g. only the title */
 		draw_media(&cur);
+		ui_update_changed(&snap, 0);
+	} else if (!cur.call_state && (cur.pos_ms != shown.pos_ms || cur.pos_at != shown.pos_at ||
+				       cur.song_ms != shown.song_ms)) {
+		ui_snap snap;			/* new position from the phone */
+
+		ui_snap_take(&snap, R_FOOT);
+		draw_footer(&cur);
 		ui_update_changed(&snap, 0);
 	}
 	shown = cur;
@@ -491,6 +582,17 @@ void drive_tick(void)		/* once a minute: clock */
 	ui_update_changed(&snap, 0);
 	if (ui_ghost_count() >= GHOST_LIMIT)
 		ui_refresh(0);
+}
+
+void drive_progress_tick(void)
+{
+	ui_snap snap;
+
+	if (!have_shown || cur.call_state || !*cur.title)
+		return;
+	ui_snap_take(&snap, R_FOOT);
+	draw_footer(&cur);
+	ui_update_changed(&snap, 0);
 }
 
 void drive_forget(void)

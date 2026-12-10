@@ -27,6 +27,11 @@ struct drive_state {
 	int  call_state, call_dir;
 	char call_name[DRIVE_S], call_number[64];
 	int  mic;		/* the phone is listening (assistant, call) */
+	int  nav_speak;		/* navigation announcement playing */
+	char phone_model[64], phone_name[64];	/* "Example Phone", BT name */
+	char pin[16];		/* pairing PIN, while pairing */
+	int  song_ms, pos_ms;	/* track length, position at pos_at */
+	long long pos_at;	/* wall clock ms */
 };
 
 const struct drive_state *drive_get(void);	/* as of the last reload */
@@ -54,6 +59,13 @@ int  drive_active(void);
 void drive_draw_full(void);	/* whole screen, GC16 */
 void drive_update(void);	/* changed areas only */
 void drive_tick(void);		/* clock */
+/* track position now (ms, extrapolated while playing), -1 if unknown */
+int  drive_song_pos(const struct drive_state *s);
+void drive_fmt_time(int ms, char *b, size_t n);		/* "3:07" */
+/* progress bar: frame like the battery symbol, filled to the position */
+void drive_progress_draw(ui_rect r, const struct drive_state *s);
+/* every few seconds while music plays: only the bar and the times */
+void drive_progress_tick(void);
 void drive_forget(void);	/* screen was overwritten: next update is full */
 
 #endif
